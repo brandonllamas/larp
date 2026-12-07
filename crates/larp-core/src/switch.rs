@@ -17,8 +17,38 @@ pub fn on(name: &str) -> bool {
     value_on(name, std::env::var_os(name).as_deref())
 }
 
+/// Read the default-on switch `name` from the environment: on when unset or
+/// empty, off for an off word, on for an on word, and on with a warning for
+/// any other value. For the switches that keep an optimization or feature on
+/// unless the user turns it off; `false` and `no` turn them off just as `0`
+/// and `off` do. Each call reads the variable again, so a caller that needs a
+/// fixed answer caches it.
+pub fn on_unless_off(name: &str) -> bool {
+    on_unless_off_in(name, std::env::var_os(name).as_deref())
+}
+
+/// Read a default-on switch from a value already read, as [`on_unless_off`]
+/// does; `name` is only for the warning.
+pub fn on_unless_off_in(name: &str, value: Option<&OsStr>) -> bool {
+    if value.is_some_and(|v| v.to_string_lossy().trim().is_empty()) {
+        return true;
+    }
+    match said(value) {
+        Said::Unset | Said::On => true,
+        Said::Off => false,
+        Said::Unknown(value) => {
+            tracing::warn!("{name}: {value:?} is not a switch word, read as on; use 1 or 0");
+            true
+        }
+    }
+}
+
 /// Read a switch from a value already read, as [`on`] does; `name` is only
 /// for the warning.
+pub fn on_in(name: &str, value: Option<&OsStr>) -> bool {
+    value_on(name, value)
+}
+
 fn value_on(name: &str, value: Option<&OsStr>) -> bool {
     match said(value) {
         Said::Unset | Said::Off => false,
@@ -78,7 +108,24 @@ fn said(value: Option<&OsStr>) -> Said<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Said, said, value_on, word_in};
+    use super::{Said, on_unless_off_in, said, value_on, word_in};
+
+    #[test]
+    fn on_unless_off_keeps_unset_empty_and_unknown_on_and_every_off_word_off() {
+        let on = |value: Option<&str>| on_unless_off_in("LARP_TEST", value.map(OsStr::new));
+        assert!(on(None), "unset keeps the default");
+        for value in ["", " ", "\r\n"] {
+            assert!(on(Some(value)), "{value:?} keeps the default");
+        }
+        for value in ["1", "on", "TRUE", "yes", "garbage"] {
+            assert!(on(Some(value)), "{value:?} should read as on");
+        }
+        for value in [
+            "0", "off", "OFF", "false", "False", "no", "NO", " 0 ", "off\r\n", "\tfalse ",
+        ] {
+            assert!(!on(Some(value)), "{value:?} should read as off");
+        }
+    }
     use std::ffi::OsStr;
 
     fn said_str(value: &str) -> Said<'_> {

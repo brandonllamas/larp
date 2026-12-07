@@ -484,13 +484,15 @@ fn retained_cap_reads_megabytes_with_a_default() {
 }
 
 #[test]
-fn pipeline_blobs_switch_turns_off_only_on_zero_or_off() {
+fn pipeline_blobs_switch_turns_off_only_on_an_off_word() {
     assert!(blobs_switch(None));
     assert!(blobs_switch(Some("1")));
     assert!(blobs_switch(Some("")));
     assert!(!blobs_switch(Some("0")));
     assert!(!blobs_switch(Some(" 0 ")));
     assert!(!blobs_switch(Some("OFF")));
+    assert!(!blobs_switch(Some("false")));
+    assert!(!blobs_switch(Some("no")));
 }
 
 /// The only user of [`in_play`] among the tests, so no other test writes

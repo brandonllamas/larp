@@ -230,10 +230,10 @@ fn blobs_on() -> bool {
     })
 }
 
-/// `LARP_PIPELINE_BLOBS`: `0` or `off` turns the blobs off; unset or any
-/// other value keeps them.
+/// `LARP_PIPELINE_BLOBS`: an off word (`0`, `off`, `false`, `no`) turns the
+/// blobs off; unset or any other value keeps them (`larp_core::switch`).
 fn blobs_switch(value: Option<&str>) -> bool {
-    !value.map(str::trim).is_some_and(|v| v == "0" || v.eq_ignore_ascii_case("off"))
+    larp_core::switch::on_unless_off_in("LARP_PIPELINE_BLOBS", value.map(std::ffi::OsStr::new))
 }
 
 /// Under vkd3d-proton, what it takes a cached blob by, as 16 hex digits:
